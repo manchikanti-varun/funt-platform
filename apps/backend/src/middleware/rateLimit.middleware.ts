@@ -121,3 +121,36 @@ export const videoAnalyticsRateLimiter = rateLimit({
   legacyHeaders: false,
   ...getStore("video-analytics"),
 });
+
+/** Presence heartbeats: keyed by user. A client sends about 2 per minute per tab. */
+export const presenceRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  keyGenerator: (req) => req.user?.userId ?? "anonymous",
+  message: { success: false, message: "Too many presence requests." },
+  standardHeaders: true,
+  legacyHeaders: false,
+  ...getStore("presence"),
+});
+
+/** Marketing ingest is signed and server-to-server, so this is a coarse safety net against a leaked secret or a bug. */
+export const analyticsIngestRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 3000,
+  keyGenerator: () => "marketing-ingest",
+  message: { success: false, message: "Ingest rate exceeded." },
+  standardHeaders: true,
+  legacyHeaders: false,
+  ...getStore("analytics-ingest"),
+});
+
+/** Production self-test: a few runs per minute per admin is plenty and keeps it from hammering integrations. */
+export const selfTestRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => req.user?.userId ?? "anonymous",
+  message: { success: false, message: "Please wait a minute before running the self-test again." },
+  standardHeaders: true,
+  legacyHeaders: false,
+  ...getStore("self-test"),
+});

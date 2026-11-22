@@ -42,3 +42,6 @@ _test*.pdf
 *.md
 !README.md
 !**/README.md
+
+# Load test accounts (contain credentials)
+tests/load/accounts*.csv

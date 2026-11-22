@@ -1,299 +1,72 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import { AppPageShell } from "@/components/ui";
-import { api } from "@/lib/api";
-import { useAdminUser } from "@/contexts/AdminUserContext";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { ROLE } from "@funt-platform/constants";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-  AreaChart,
-  Area,
-} from "recharts";
+import { AppPageShell } from "@/components/ui";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { useAdminUser } from "@/contexts/AdminUserContext";
+import { Freshness, Kpi, NavCard, Pill } from "@/components/analytics/ui";
+import { ms, nf, TIMEZONE_NOTE, useApi } from "@/lib/analytics";
 
-interface CourseItem {
-  id: string;
-  title: string;
-  status: string;
-  modules?: unknown[];
+interface Overview {
+  range: { from: string; to: string; timezone: string };
+  marketing: { visitors: number; sessions: number; verifiedRegistrations: number; verifiedEnrollments: number; conversionRatePct: number };
+  learning: { activeStudents7d: number; activeStudents30d: number; courseCompletionRatePct: number };
+  platform: null | { uniqueActiveStudents: number; presenceSource: string; degraded: boolean; p95Ms: number | null; errorRate5xxPct: number; requestsLastHour: number; health: "healthy" | "degraded" };
 }
 
-interface BatchItem {
-  id: string;
-  name: string;
-  startDate?: string;
-  status: string;
-}
-
-const COLORS = ["#0d9488", "#7c3aed", "#d97706", "#059669", "#dc2626", "#6366f1"];
-
-export default function AnalyticsPage() {
+/** Executive view. Each card links to the detailed section. */
+export default function AnalyticsOverviewPage() {
+  const router = useRouter();
   const { roles } = useAdminUser();
-  const [loading, setLoading] = useState(true);
-  const [allowed, setAllowed] = useState(false);
-  const [courses, setCourses] = useState<CourseItem[]>([]);
-  const [batches, setBatches] = useState<BatchItem[]>([]);
-  const [modulesCount, setModulesCount] = useState(0);
-  const [assignmentsCount, setAssignmentsCount] = useState(0);
+  const isTrainerOnly = roles.includes(ROLE.TRAINER) && !roles.includes(ROLE.ADMIN) && !roles.includes(ROLE.SUPER_ADMIN);
+  const isSuper = roles.includes(ROLE.SUPER_ADMIN);
+  const { data, error, loading, refreshedAt, refreshing } = useApi<Overview>(isTrainerOnly ? null : "/api/admin/analytics/overview", { refreshMs: 30_000 });
 
   useEffect(() => {
-    const isSuperAdmin = roles.includes(ROLE.SUPER_ADMIN);
-    setAllowed(isSuperAdmin);
-
-    if (!isSuperAdmin) {
-      setLoading(false);
-      return;
-    }
-
-    Promise.all([
-      api<CourseItem[]>("/api/courses").then((r) => (Array.isArray(r.data) ? r.data : [])),
-      api<BatchItem[]>("/api/batches").then((r) => (Array.isArray(r.data) ? r.data : [])),
-      api<unknown[]>("/api/global-modules").then((r) => (Array.isArray(r.data) ? r.data.length : 0)),
-      api<unknown[]>("/api/global-assignments").then((r) => (Array.isArray(r.data) ? r.data.length : 0)),
-    ])
-      .then(([coursesList, batchesList, modCount, assignCount]) => {
-        setCourses(Array.isArray(coursesList) ? coursesList : []);
-        setBatches(Array.isArray(batchesList) ? batchesList : []);
-        setModulesCount(typeof modCount === "number" ? modCount : 0);
-        setAssignmentsCount(typeof assignCount === "number" ? assignCount : 0);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [roles]);
-
-  if (!allowed) {
-    return (
-      <AppPageShell>
-        <h1 className="text-2xl font-bold text-slate-800">Analytics</h1>
-        <p className="alert--warning">Access restricted to Super Admin.</p>
-      </AppPageShell>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="spinner" />
-      </div>
-    );
-  }
-
-  
-  const contentBarData = [
-    { name: "Courses", count: courses.length, fill: COLORS[0] },
-    { name: "Batches", count: batches.length, fill: COLORS[1] },
-    { name: "Global Chapters", count: modulesCount, fill: COLORS[2] },
-    { name: "Global Assignments", count: assignmentsCount, fill: COLORS[3] },
-  ];
-
-  
-  const batchActive = batches.filter((b) => b.status === "active").length;
-  const batchArchived = batches.filter((b) => b.status === "archived").length;
-  const batchStatusData = [
-    { name: "Active", value: batchActive, color: COLORS[0] },
-    { name: "Archived", value: batchArchived, color: COLORS[4] },
-  ].filter((d) => d.value > 0);
-  if (batchStatusData.length === 0) batchStatusData.push({ name: "No batches", value: 1, color: "#94a3b8" });
-
-  
-  const courseActive = courses.filter((c) => c.status === "active").length;
-  const courseArchived = courses.filter((c) => c.status === "archived").length;
-  const courseStatusData = [
-    { name: "Active", value: courseActive, color: COLORS[0] },
-    { name: "Archived", value: courseArchived, color: COLORS[4] },
-  ].filter((d) => d.value > 0);
-  if (courseStatusData.length === 0) courseStatusData.push({ name: "No courses", value: 1, color: "#94a3b8" });
-
-  
-  const monthCount: Record<string, number> = {};
-  batches.forEach((b) => {
-    const d = b.startDate ? (typeof b.startDate === "string" ? b.startDate.slice(0, 7) : "") : "";
-    if (d) {
-      const label = `${d.slice(0, 4)}-${d.slice(5)}`;
-      monthCount[label] = (monthCount[label] ?? 0) + 1;
-    }
-  });
-  const batchesByMonth = Object.entries(monthCount)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, count]) => ({ month, batches: count }));
-  if (batchesByMonth.length === 0) batchesByMonth.push({ month: "—", batches: 0 });
-
-  // Chapters per course (top courses by chapter count)
-  const courseModuleCounts = courses
-    .map((c) => ({
-      name: c.title.length > 18 ? c.title.slice(0, 18) + "…" : c.title,
-      modules: Array.isArray(c.modules) ? c.modules.length : 0,
-    }))
-    .sort((a, b) => b.modules - a.modules)
-    .slice(0, 8);
-  if (courseModuleCounts.length === 0) courseModuleCounts.push({ name: "—", modules: 0 });
+    if (isTrainerOnly) router.replace("/analytics/learning");
+  }, [isTrainerOnly, router]);
 
   return (
     <AppPageShell>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800">Analytics</h1>
-        <p className="mt-1 text-sm text-slate-600">Overview of content and batches. Data from existing APIs.</p>
-      </div>
+      <PageHeader title="Analytics" subtitle={`Marketing, learning and platform at a glance (last 30 days). ${TIMEZONE_NOTE}`} actions={<Freshness at={refreshedAt} refreshing={refreshing} />} />
+      {error && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
 
-      {}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-l-4 border-l-indigo-500">
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Courses</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-indigo-700">{courses.length}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-l-4 border-l-violet-500">
-          <p className="text-xs font-semibold uppercase tracking-wider text-violet-600">Batches</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-violet-700">{batches.length}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-l-4 border-l-amber-500">
-          <p className="text-xs font-semibold uppercase tracking-wider text-amber-600">Global Chapters</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-amber-700">{modulesCount}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-l-4 border-l-emerald-500">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Global Assignments</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">{assignmentsCount}</p>
-        </div>
-      </div>
-
-      {}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Content overview</h2>
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={contentBarData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#64748b" />
-              <YAxis tick={{ fontSize: 12 }} stroke="#64748b" allowDecimals={false} />
-              <Tooltip
-                contentStyle={{ borderRadius: "12px", border: "1px solid #e2e8f0" }}
-                formatter={(value: number) => [value, "Count"]}
-                labelFormatter={(label) => label}
-              />
-              <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-              {contentBarData.map((entry, i) => (
-                <Cell key={i} fill={entry.fill} />
-              ))}
-            </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-lg font-semibold text-slate-800">Batch status</h2>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={batchStatusData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={90}
-                  paddingAngle={2}
-                  label={({ name, value }) => `${name}: ${value}`}
-                >
-                  {batchStatusData.map((_, i) => (
-                    <Cell key={i} fill={batchStatusData[i].color} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value: number) => [value, "Batches"]} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
+      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+        <NavCard href="/analytics/marketing" title="Marketing">
+          <div className="grid grid-cols-2 gap-3">
+            <Kpi label="Visitors" value={nf(data?.marketing.visitors)} loading={loading} hint="Browsers, not people" />
+            <Kpi label="Verified registrations" value={nf(data?.marketing.verifiedRegistrations)} loading={loading} hint="Backend-confirmed" />
           </div>
-        </section>
-
-        {}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-lg font-semibold text-slate-800">Course status</h2>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={courseStatusData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={90}
-                  paddingAngle={2}
-                  label={({ name, value }) => `${name}: ${value}`}
-                >
-                  {courseStatusData.map((_, i) => (
-                    <Cell key={i} fill={courseStatusData[i].color} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value: number) => [value, "Courses"]} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
+        </NavCard>
+        <NavCard href="/analytics/learning" title="Learning">
+          <div className="grid grid-cols-2 gap-3">
+            <Kpi label="Active students (7d)" value={nf(data?.learning.activeStudents7d)} loading={loading} />
+            <Kpi label="Course completion" value={data ? `${data.learning.courseCompletionRatePct}%` : ""} loading={loading} hint="Completed / (active + completed)" />
           </div>
-        </section>
+        </NavCard>
+        {isSuper ? (
+          <NavCard href="/analytics/platform" title="Platform">
+            <div className="grid grid-cols-2 gap-3">
+              <Kpi label="Active students now" value={nf(data?.platform?.uniqueActiveStudents)} loading={loading} tone={data?.platform?.degraded ? "warn" : "default"} hint={data?.platform?.degraded ? "Degraded: this instance only" : "Unique, deduplicated"} />
+              <Kpi label="API P95 (1 h)" value={ms(data?.platform?.p95Ms)} loading={loading} />
+              <Kpi label="5xx error rate" value={data?.platform ? `${data.platform.errorRate5xxPct}%` : ""} loading={loading} tone={(data?.platform?.errorRate5xxPct ?? 0) >= 2 ? "bad" : "default"} />
+              <div className="flex items-center">{data?.platform && <Pill tone={data.platform.health === "healthy" ? "green" : "red"}>{data.platform.health === "healthy" ? "Backend healthy" : "Degraded"}</Pill>}</div>
+            </div>
+          </NavCard>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-slate-300 p-5 text-sm text-slate-500">Platform monitoring is available to Super Admins.</div>
+        )}
       </div>
 
-      {}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Batches started by month</h2>
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={batchesByMonth} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="colorBatches" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#0d9488" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#0d9488" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="#64748b" />
-              <YAxis tick={{ fontSize: 12 }} stroke="#64748b" allowDecimals={false} />
-              <Tooltip
-                contentStyle={{ borderRadius: "12px", border: "1px solid #e2e8f0" }}
-                formatter={(value: number) => [value, "Batches"]}
-              />
-              <Area type="monotone" dataKey="batches" stroke="#0d9488" strokeWidth={2} fill="url(#colorBatches)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      {}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Chapters per course (top 8)</h2>
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={courseModuleCounts}
-              layout="vertical"
-              margin={{ top: 8, right: 24, left: 80, bottom: 8 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis type="number" tick={{ fontSize: 12 }} stroke="#64748b" allowDecimals={false} />
-              <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} stroke="#64748b" width={76} />
-              <Tooltip
-                contentStyle={{ borderRadius: "12px", border: "1px solid #e2e8f0" }}
-                formatter={(value: number) => [value, "Chapters"]}
-              />
-              <Bar dataKey="modules" fill="#7c3aed" radius={[0, 4, 4, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <NavCard href="/video-intelligence" title="Video Intelligence">
+          <p className="text-sm text-slate-600">Per-student and per-lesson video engagement, heatmaps and account activity alerts.</p>
+        </NavCard>
+        <NavCard href="/analytics/content" title="Content library">
+          <p className="text-sm text-slate-600">Courses, batches, chapters and assignments (existing overview).</p>
+        </NavCard>
+      </div>
     </AppPageShell>
   );
 }

@@ -8,6 +8,8 @@ import dynamic from "next/dynamic";
 import { QRCodeSVG } from "qrcode.react";
 import { api, clearToken, ensureCsrfToken } from "@/lib/api";
 import { STUDENT_ME_REFRESH_EVENT } from "@/lib/studentMeEvents";
+import { usePresenceHeartbeat } from "@/lib/usePresenceHeartbeat";
+import { claimAttributionIfAny } from "@/lib/attribution";
 import { ROLE } from "@funt-platform/constants";
 import {
   IconOverview,
@@ -274,6 +276,11 @@ export function StudentLayout({ children }: { children: React.ReactNode }) {
   const [badgeCount, setBadgeCount] = useState(0);
   const [loading, setLoading] = useState(!user); // skip loading if we have cached user
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Presence ("active now") and one-time marketing attribution claim: silent and non-blocking.
+  usePresenceHeartbeat(!!user);
+  useEffect(() => {
+    if (user?.id) void claimAttributionIfAny();
+  }, [user?.id]);
 
   const refreshUser = useCallback(async () => {
     const r = await api<UserMe>("/api/users/me");

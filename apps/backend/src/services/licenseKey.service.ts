@@ -12,6 +12,7 @@ import { createNotification } from "./notification.service.js";
 import { unlockMilestonesByLicenseKey } from "./learningPlan.service.js";
 import { ENROLLMENT_STATUS, LICENSE_KEY_TYPE } from "@funt-platform/constants";
 import { AppError } from "../utils/AppError.js";
+import { recordEnrollmentConversion } from "./analytics/attribution.service.js";
 
 const MAX_KEYS_PER_REQUEST = 100;
 
@@ -442,6 +443,8 @@ export async function redeemLicenseKey(studentId: string, rawKey: string) {
     licenseType: licenseType ?? LICENSE_KEY_TYPE.COURSE_ACCESS,
   }).catch(() => {});
 
+  // Marketing attribution: a redeemed license is a verified enrollment (no-op for unattributed users).
+  void recordEnrollmentConversion({ studentId, courseId: String(license.courseId), batchId: String(batchId), via: "license" });
   // Notify student
   const courseName = titleFromBatchSnapshot(batch as BatchLean | undefined, String(license.courseId)) ?? "Course";
   await createNotification({

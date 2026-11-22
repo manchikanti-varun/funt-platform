@@ -17,6 +17,7 @@ import {
 import { assertEnrollmentCoupon, recordCouponRedemption } from "./coupon.service.js";
 import { AppError } from "../utils/AppError.js";
 import { PAYMENT_VERIFIED_BY_RAZORPAY_AUTO } from "../constants/payment.js";
+import { recordEnrollmentConversion } from "./analytics/attribution.service.js";
 import { normalizeAllowedPaymentMethods, type CoursePaymentMethodCode } from "../utils/coursePaymentMethods.js";
 import { createAuditLog } from "./audit.service.js";
 import { createNotification } from "./notification.service.js";
@@ -1192,8 +1193,12 @@ export async function verifyPaymentAndEnroll(
 
     // Notify student after successful payment verification (outside transaction — non-critical)
     try {
-      const doc = await PaymentSubmissionModel.findById(paymentId).select("studentId kind").lean().exec();
+      const doc = await PaymentSubmissionModel.findById(paymentId).select("studentId kind courseId batchId").lean().exec();
       if (doc) {
+        // Marketing attribution: a verified course payment is a verified enrollment (no-op for unattributed users).
+        if (doc.kind !== "SHOP") {
+          void recordEnrollmentConversion({ studentId: String(doc.studentId), courseId: String(doc.courseId ?? ""), batchId: String(doc.batchId ?? ""), via: "payment" });
+        }
         // Invalidate student's cached course list so access change is immediate
         const { cacheDel, CACHE_KEYS } = await import("../utils/cache.js");
         await cacheDel(CACHE_KEYS.studentCourses(String(doc.studentId)));

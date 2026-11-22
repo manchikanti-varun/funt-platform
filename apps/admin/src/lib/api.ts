@@ -291,3 +291,24 @@ export async function api<T>(
 export function apiUrl(path: string): string {
   return `${API_URL}${path}`;
 }
+
+/**
+ * JSON POST for passive telemetry. No global side effects (no redirect on 401) and it never throws.
+ */
+export async function postQuiet<T = unknown>(
+  path: string,
+  body: unknown,
+  options: { keepalive?: boolean } = {}
+): Promise<{ ok: boolean; status: number; data?: T; message?: string }> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const csrfToken = getCsrfToken();
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  try {
+    const res = await fetch(`${API_URL}${path}`, { method: "POST", credentials: "include", headers, body: JSON.stringify(body), keepalive: options.keepalive });
+    const json = (await res.json().catch(() => ({}))) as { data?: T; message?: string };
+    return { ok: res.ok, status: res.status, data: json.data, message: json.message };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+export const API_BASE = API_URL;

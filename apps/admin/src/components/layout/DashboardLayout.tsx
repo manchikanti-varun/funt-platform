@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { api, ensureCsrfToken } from "@/lib/api";
+import { usePresenceHeartbeat } from "@/lib/usePresenceHeartbeat";
 import { AdminUserProvider, type AdminUser } from "@/contexts/AdminUserContext";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -41,6 +42,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       .catch(() => { sessionStorage.removeItem("_admin_user"); router.push("/login"); })
       .finally(() => setLoading(false));
   }, [router]);
+
+  usePresenceHeartbeat(!!user);
 
   if (loading || !user) {
     return (

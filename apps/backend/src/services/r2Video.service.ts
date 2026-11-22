@@ -37,6 +37,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getR2Client, getR2Bucket } from "../config/r2.js";
 import { AppError } from "../utils/AppError.js";
 import { getEnv } from "../config/env.js";
+import { appCounters } from "./analytics/instance.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -234,9 +235,14 @@ export async function generateSignedVideoUrl(key: string): Promise<string> {
   const bucket = getR2Bucket();
 
   const command = new GetObjectCommand({ Bucket: bucket, Key: key });
-  const url = await getSignedUrl(client, command, {
-    expiresIn: PRESIGNED_GET_TTL_SECONDS,
-  });
-
-  return url;
+  try {
+    const url = await getSignedUrl(client, command, {
+      expiresIn: PRESIGNED_GET_TTL_SECONDS,
+    });
+    appCounters.r2PresignOk++;
+    return url;
+  } catch (err) {
+    appCounters.r2PresignFailed++;
+    throw err;
+  }
 }

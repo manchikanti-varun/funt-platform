@@ -66,6 +66,27 @@ async function start(): Promise<void> {
       runVideoAnalyticsMaintenanceIfDue().catch((e) => { console.error("[video-analytics] maintenance failed:", e instanceof Error ? e.message : e); });
     setTimeout(tickVideoMaintenance, 60 * 1000);
     setInterval(tickVideoMaintenance, 5 * 60 * 1000);
+
+    // Analytics and platform monitoring (all idempotent, safe on every instance).
+    const { startApiMetricsFlush } = await import("./services/analytics/apiMetrics.service.js");
+    const { startSystemSampler } = await import("./services/analytics/system.service.js");
+    const { recordSnapshot } = await import("./services/analytics/snapshot.service.js");
+    const { evaluatePlatformHealth } = await import("./services/analytics/health.service.js");
+    const { runRetentionIfDue } = await import("./services/analytics/maintenance.service.js");
+    const { getPlatformSettings } = await import("./services/analytics/platformSettings.service.js");
+    startSystemSampler();
+    startApiMetricsFlush();
+    const guard = (name: string, fn: () => Promise<unknown>) => () => { fn().catch((e) => console.error(`[analytics] ${name} failed:`, e instanceof Error ? e.message : e)); };
+    setInterval(guard("snapshot", () => recordSnapshot()), 60 * 1000).unref();
+    setTimeout(guard("snapshot", () => recordSnapshot()), 15 * 1000).unref();
+    let lastEval = 0;
+    setInterval(guard("health", async () => {
+      const s = await getPlatformSettings();
+      if (Date.now() - lastEval < s.evaluationIntervalSeconds * 1000) return;
+      lastEval = Date.now();
+      await evaluatePlatformHealth();
+    }), 15 * 1000).unref();
+    setInterval(guard("retention", () => runRetentionIfDue()), 30 * 60 * 1000).unref();
   } catch (err) {
     server.close();
     throw err;

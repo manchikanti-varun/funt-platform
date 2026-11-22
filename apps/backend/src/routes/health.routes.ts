@@ -52,4 +52,15 @@ router.get("/ready", (_req, res) => {
   });
 });
 
+/**
+ * Deep readiness for external uptime probes. Unlike /ready it actually pings MongoDB and Redis.
+ * 200 when every configured dependency answers, 503 otherwise. /health, /ping and /ready are unchanged.
+ */
+router.get("/deep", async (_req, res) => {
+  const { pingMongo, pingRedis } = await import("../services/analytics/system.service.js");
+  const [mongo, redis] = await Promise.all([pingMongo(), pingRedis()]);
+  const ok = mongo.status === "ok" && redis.status !== "down";
+  res.status(ok ? 200 : 503).json({ ok, mongodb: mongo.status, mongodbLatencyMs: mongo.latencyMs, redis: redis.status, redisLatencyMs: redis.latencyMs, timestamp: new Date().toISOString() });
+});
+
 export const healthRouter = router;

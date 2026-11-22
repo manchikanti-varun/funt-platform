@@ -68,6 +68,8 @@ import {
   videoAlertRoutes,
   videoMonitoringSettingsRoutes,
 } from "./routes/videoAnalytics.routes.js";
+import { marketingIngestRoutes, presenceRoutes, attributionRoutes, analyticsAdminRoutes } from "./routes/analytics.routes.js";
+import { apiMetricsMiddleware } from "./middleware/apiMetrics.middleware.js";
 
 const app = express();
 const { corsOrigins, isProduction } = getEnv();
@@ -76,6 +78,7 @@ if (isProduction) {
   app.set("trust proxy", 1);
 }
 
+app.use(apiMetricsMiddleware);
 app.use(helmetMiddleware());
 app.use(compression());
 app.use((req, _res, next) => {
@@ -96,6 +99,8 @@ app.use(cors({
   credentials: true,
 }));
 app.use(cookieParser());
+// Signed marketing ingest needs the raw body for HMAC verification, so it is mounted before the JSON parser.
+app.use("/api/analytics/ingest", marketingIngestRoutes);
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT ?? "2mb" }));
 // Sanitize MongoDB operator injection from user inputs (defense-in-depth).
 // Note: we deliberately exclude req.headers — sanitizing headers breaks
@@ -135,12 +140,15 @@ app.use("/api/auth", authRateLimiter, authRoutes);
 // Video telemetry has its own per-user limiter, so it is mounted before the global per-IP limiter
 // (many students can share one IP, and each playing video sends a few requests a minute).
 app.use("/api/video-analytics", videoAnalyticsStudentRoutes);
+app.use("/api/presence", presenceRoutes);
 app.use(apiRateLimiter);
 
 app.use("/api/public", publicRoutes);
 app.use("/api/instagram-posts", instagramPostRoutes);
+app.use("/api/analytics/attribution", attributionRoutes);
 app.use("/api/users", userRoutes);
 // Mounted before the generic /api/admin routers so trainer-scoped analytics is not caught by their role gates.
+app.use("/api/admin/analytics", analyticsAdminRoutes);
 app.use("/api/admin/video-analytics", videoAnalyticsAdminRoutes);
 app.use("/api/admin/security/video-alerts", videoAlertRoutes);
 app.use("/api/admin/video-monitoring", videoMonitoringSettingsRoutes);

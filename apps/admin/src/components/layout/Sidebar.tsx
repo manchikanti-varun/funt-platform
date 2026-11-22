@@ -256,9 +256,6 @@ export function Sidebar({ roles }: SidebarProps) {
             <p className={SECTION_LABEL_CLASS}>System</p>
             {isSuperAdmin && (
               <>
-                <SidebarNavLink href="/analytics" isActive={pathname.startsWith("/analytics")}>
-                  Analytics
-                </SidebarNavLink>
                 <SidebarNavLink href="/audit-hub" isActive={pathname.startsWith("/audit-hub")}>
                   Audit hub
                 </SidebarNavLink>
@@ -277,6 +274,9 @@ export function Sidebar({ roles }: SidebarProps) {
         {(isAdmin || isTrainer) && !isSubAdmin && !isFranchiseAdmin && (
           <>
             <p className={SECTION_LABEL_CLASS}>Video analytics</p>
+            <SidebarNavLink href={isAdmin ? "/analytics" : "/analytics/learning"} isActive={pathname.startsWith("/analytics")}>
+              {isAdmin ? "Analytics" : "Learning analytics"}
+            </SidebarNavLink>
             <SidebarNavLink href="/video-intelligence" isActive={pathname.startsWith("/video-intelligence")}>
               Video intelligence
             </SidebarNavLink>

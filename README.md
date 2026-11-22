@@ -129,6 +129,12 @@ funt-platform/
 - Priority and status management
 - Real-time updates via Socket.IO
 
+### Analytics & Intelligence (`/analytics`)
+- **Marketing:** first-party, consent-gated website analytics (visitors, sessions, campaigns, funnels) with backend-verified registrations and enrollments
+- **Learning:** active learners (DAU/WAU/MAU), completion, assignments, quizzes, attendance, milestones, retention, built on existing data; trainers see only their batches
+- **Platform:** live unique active students (Redis presence), sessions, video streams, sockets; API throughput, P50/P95/P99 and error rates; MongoDB/Redis/process health; incidents with acknowledgement and recovery; evidence-based capacity from k6 load tests (`tests/load`)
+- Docs: `docs/analytics/`
+
 ### Video Analytics & Account Activity Monitoring
 - LMS video player reports real playback (watched intervals, speed, pauses, seeks) in batches every ~15 s; YouTube / Drive embeds cannot be measured
 - Full view = 90% of a video's *unique* timeline in one session (configurable); seeking to the end never counts
@@ -176,7 +182,7 @@ funt-platform/
 ## Backend API Routes
 
 ```
-/health, /health/ping, /health/ready
+/health, /health/ping, /health/ready, /health/deep
 
 /api/auth                Authentication (login, register, Google OAuth, sessions)
 /api/public              Public endpoints (course catalog, explore)
@@ -209,6 +215,9 @@ funt-platform/
 /api/leaves              Leave management
 /api/knowledge           Knowledge center (reader)
 /api/quizzes             Quiz management (admin + student)
+/api/admin/analytics      Analytics dashboards (marketing, learning, platform)
+/api/presence            Presence heartbeats (concurrent users)
+/api/analytics           Signed marketing ingest + attribution claim
 /api/video-analytics     Student playback telemetry (sessions, events, end)
 /api/admin/video-analytics   Overview, students, student detail, heatmaps, course analytics
 /api/admin/security/video-alerts   Account activity alerts (review queue)
@@ -236,7 +245,13 @@ Achievement, AssignmentSubmission, Attendance, AuditLog, BadgeTypeDefinition, Ba
 |------|-------------|
 | `/dashboard` | Overview dashboard |
 | `/admin-management` | Team management, registration requests, user creation |
-| `/analytics` | Platform analytics |
+| `/analytics` | Analytics overview (marketing, learning, platform) |
+| `/analytics/marketing` | Website traffic, campaigns, funnel, CSV export |
+| `/analytics/learning` | Learning activity and completion |
+| `/analytics/platform` | Live concurrency, API performance, infrastructure health |
+| `/analytics/platform/incidents` | Platform incidents |
+| `/analytics/platform/capacity` | Load test reports and verified capacity |
+| `/analytics/content` | Content library overview (previous `/analytics` page) |
 | `/assignments` | Assignment review |
 | `/attendance` | Course attendance management |
 | `/audit` | Audit log viewer |
@@ -388,9 +403,10 @@ npm run lint              # TypeScript type checking
 npm run build             # Production build (all apps)
 npm run predeploy:check   # lint + build (run before every deploy)
 npm run test --workspace=@funt-platform/backend   # unit + integration tests
+k6 run tests/load/scenarios/mixed-workload.js        # load tests: read tests/load/README.md first
 ```
 
-Video analytics integration tests run against a throw-away local MongoDB. They use `mongod` from `PATH` or `MONGOD_BIN`, and are skipped when none is installed.
+Video analytics integration tests run against a throw-away local MongoDB. They use `mongod` from `PATH` or `MONGOD_BIN` (and `redis-server` / `REDIS_SERVER_BIN` for the presence tests), and are skipped when none is installed.
 
 ---
 
