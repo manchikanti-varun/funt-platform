@@ -9,6 +9,7 @@ import { sanitizeHtml, RICH_TEXT_VIEW_CLASS, shouldShowChapterDescription } from
 import { AppPageShell, DataPanel } from "@/components/ui";
 import { useProtection } from "@/components/security/ProtectionContext";
 import { VideoCheckpointPlayer } from "@/components/VideoCheckpointPlayer";
+import { TrackedVideo } from "@/components/TrackedVideo";
 import { Check, CirclePlay, Lock, ShieldAlert, Award, CreditCard, AlertTriangle, ChevronRight } from "lucide-react";
 
 /**
@@ -1030,15 +1031,22 @@ function CourseViewerPage({ defaultShowChapters = false }: { defaultShowChapters
                                 <VideoCheckpointPlayer
                                   videoSrc={resolveMediaPlaybackUrl(selected.videoPlaybackUrl)}
                                   moduleId={selected.originalGlobalModuleId}
+                                  analytics={data.courseId ? { batchId: data.batchId, courseId: data.courseId, chapterOrder: selected.order } : null}
                                   onVideoEnded={() => { if (!isPartCompleted("video")) void handleMarkPartComplete("video"); }}
                                 />
                               ) : (
-                                <video src={resolveMediaPlaybackUrl(selected.videoPlaybackUrl)} controls
-                                  controlsList="nodownload noremoteplayback" disablePictureInPicture
-                                  className="w-full h-full"
-                                  onEnded={() => { if (!isPartCompleted("video")) void handleMarkPartComplete("video"); }} />
+                                <TrackedVideo
+                                  src={resolveMediaPlaybackUrl(selected.videoPlaybackUrl)}
+                                  analytics={data.courseId ? { batchId: data.batchId, courseId: data.courseId, chapterOrder: selected.order } : null}
+                                  onEnded={() => { if (!isPartCompleted("video")) void handleMarkPartComplete("video"); }}
+                                />
                               )}
                             </div>
+                            {!selected.videoIsEmbed && (
+                              <p className="mt-2 text-[11px] leading-snug text-slate-400">
+                                Video activity (watch time, replays and the devices used) is recorded for learning analytics and account security.
+                              </p>
+                            )}
                             <div className="mt-4 flex flex-wrap gap-3 items-center">
                               {isPartCompleted("video") ? (
                                 <span className="inline-flex items-center gap-2 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-600">

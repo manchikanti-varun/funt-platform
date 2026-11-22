@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE } from "@funt-platform/constants";
+import { api } from "@/lib/api";
 
 const PANEL_LABELS: Record<string, string> = {
   [ROLE.SUPER_ADMIN]: "Super Admin",
@@ -45,6 +47,30 @@ function SidebarNavLink({
 }
 
 const SECTION_LABEL_CLASS = "label-overline pt-4 pb-1";
+
+/** Count of Medium / High account activity alerts waiting for review. Refreshes every two minutes. */
+function VideoAlertBadge() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      api<{ total: number; mediumHigh: number }>("/api/admin/security/video-alerts/count").then((r) => {
+        if (!cancelled && r.success && r.data) setCount(r.data.mediumHigh);
+      });
+    void load();
+    const t = setInterval(load, 120_000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, []);
+  if (count <= 0) return null;
+  return (
+    <span className="ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white" aria-label={`${count} alerts need review`}>
+      {count}
+    </span>
+  );
+}
 
 interface SidebarProps {
   roles: string[];
@@ -242,8 +268,27 @@ export function Sidebar({ roles }: SidebarProps) {
               Import / Export
             </SidebarNavLink>
             {isSuperAdmin && (
-              <SidebarNavLink href="/config/content-protection" isActive={pathname.startsWith("/config")}>
+              <SidebarNavLink href="/config/content-protection" isActive={pathname.startsWith("/config") && !pathname.startsWith("/config/video-monitoring")}>
                 Content protection
+              </SidebarNavLink>
+            )}
+          </>
+        )}
+        {(isAdmin || isTrainer) && !isSubAdmin && !isFranchiseAdmin && (
+          <>
+            <p className={SECTION_LABEL_CLASS}>Video analytics</p>
+            <SidebarNavLink href="/video-intelligence" isActive={pathname.startsWith("/video-intelligence")}>
+              Video intelligence
+            </SidebarNavLink>
+            {isAdmin && (
+              <SidebarNavLink href="/security/video-alerts" isActive={pathname.startsWith("/security/video-alerts")}>
+                Account activity alerts
+                <VideoAlertBadge />
+              </SidebarNavLink>
+            )}
+            {isAdmin && (
+              <SidebarNavLink href="/config/video-monitoring" isActive={pathname.startsWith("/config/video-monitoring")}>
+                Video monitoring &amp; security
               </SidebarNavLink>
             )}
           </>

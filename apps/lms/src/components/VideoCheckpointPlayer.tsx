@@ -10,6 +10,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useVideoAnalytics, type VideoAnalyticsContext } from "@/lib/useVideoAnalytics";
+import { StreamBlockedBanner } from "@/components/StreamBlockedBanner";
 import { CheckCircle2, XCircle, Flame, Star, Trophy, Zap } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -60,6 +62,8 @@ interface VideoCheckpointPlayerProps {
   moduleId: string;
   onVideoEnded?: () => void;
   className?: string;
+  /** Enables playback analytics (watch time, replays, heatmaps). Omit to disable. */
+  analytics?: VideoAnalyticsContext | null;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -69,8 +73,11 @@ export function VideoCheckpointPlayer({
   moduleId,
   onVideoEnded,
   className = "",
+  analytics,
 }: VideoCheckpointPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [streamBlocked, setStreamBlocked] = useState(false);
+  useVideoAnalytics(videoRef, analytics ?? null, { onTerminate: () => setStreamBlocked(true) });
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
   const [progress, setProgress] = useState<CheckpointProgressEntry[]>([]);
   const [lastPosition, setLastPosition] = useState(0);
@@ -334,6 +341,7 @@ export function VideoCheckpointPlayer({
           onEnded={handleEnded}
           onLoadedMetadata={handleLoadedMetadata}
         />
+        {streamBlocked && <StreamBlockedBanner />}
       </div>
 
       {/* Timeline Progress Markers */}

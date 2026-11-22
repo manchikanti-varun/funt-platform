@@ -32,6 +32,7 @@ const notificationSchema = new Schema(
         "MILESTONE_COMPLETED",
         "MILESTONE_PAYMENT_DUE",
         "MILESTONE_OVERDUE",
+        "SECURITY_ALERT",
         "GENERAL",
       ],
       default: "GENERAL",

@@ -62,6 +62,12 @@ import { franchiseAdminRoutes, franchiseRoutes } from "./routes/franchise.routes
 import { referralRoutes } from "./routes/referral.routes.js";
 import { checkpointAdminRoutes, checkpointStudentRoutes } from "./routes/checkpoint.routes.js";
 import { workshopCertificateRoutes } from "./routes/workshopCertificate.routes.js";
+import {
+  videoAnalyticsStudentRoutes,
+  videoAnalyticsAdminRoutes,
+  videoAlertRoutes,
+  videoMonitoringSettingsRoutes,
+} from "./routes/videoAnalytics.routes.js";
 
 const app = express();
 const { corsOrigins, isProduction } = getEnv();
@@ -126,11 +132,18 @@ app.options("/api/auth", (_, res) => res.sendStatus(204));
 // It must NOT consume the stricter authRateLimiter budget — route it separately first.
 app.get("/api/auth/username-availability", apiRateLimiter, checkUsernameAvailability);
 app.use("/api/auth", authRateLimiter, authRoutes);
+// Video telemetry has its own per-user limiter, so it is mounted before the global per-IP limiter
+// (many students can share one IP, and each playing video sends a few requests a minute).
+app.use("/api/video-analytics", videoAnalyticsStudentRoutes);
 app.use(apiRateLimiter);
 
 app.use("/api/public", publicRoutes);
 app.use("/api/instagram-posts", instagramPostRoutes);
 app.use("/api/users", userRoutes);
+// Mounted before the generic /api/admin routers so trainer-scoped analytics is not caught by their role gates.
+app.use("/api/admin/video-analytics", videoAnalyticsAdminRoutes);
+app.use("/api/admin/security/video-alerts", videoAlertRoutes);
+app.use("/api/admin/video-monitoring", videoMonitoringSettingsRoutes);
 app.use("/api/admin/videos", r2VideoRoutes);
 app.use("/api/admin/images", r2ImageRoutes);
 app.use("/api/admin/files", r2FileRoutes);

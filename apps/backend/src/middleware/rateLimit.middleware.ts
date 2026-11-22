@@ -106,3 +106,18 @@ export const supportSignupRateLimiter = rateLimit({
   legacyHeaders: false,
   ...getStore("support-signup"),
 });
+
+/**
+ * Video telemetry limiter. Keyed by user (not IP) because a school or lab can put many students behind one IP,
+ * and the global IP limiter would otherwise throttle every student's video analytics and the rest of the LMS.
+ * A player sends about 4 requests per minute while playing.
+ */
+export const videoAnalyticsRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 40,
+  keyGenerator: (req) => req.user?.userId ?? "anonymous",
+  message: { success: false, message: "Too many analytics requests." },
+  standardHeaders: true,
+  legacyHeaders: false,
+  ...getStore("video-analytics"),
+});

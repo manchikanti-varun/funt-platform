@@ -32,6 +32,7 @@ export type NotificationType =
   | "PAYMENT_PROMISE_OVERDUE"
   | "PAYMENT_PROMISE_SUSPENDED"
   | "PAYMENT_PROMISE_PAID"
+  | "SECURITY_ALERT"
   | "GENERAL";
 
 export interface CreateNotificationInput {

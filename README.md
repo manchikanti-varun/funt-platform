@@ -129,6 +129,16 @@ funt-platform/
 - Priority and status management
 - Real-time updates via Socket.IO
 
+### Video Analytics & Account Activity Monitoring
+- LMS video player reports real playback (watched intervals, speed, pauses, seeks) in batches every ~15 s; YouTube / Drive embeds cannot be measured
+- Full view = 90% of a video's *unique* timeline in one session (configurable); seeking to the end never counts
+- Per-student and overall lesson heatmaps, per-course engagement, date filters (today / 7d / 30d / custom / all)
+- Rule-based risk score (replays, devices, concurrent playback, network changes, course-wide rewatching) with configurable weights, windows and thresholds
+- Alerts with evidence, review workflow (under review / resolved / false positive / dismissed), audit logging and in-app notifications with cooldown
+- Never suspends or restricts a student automatically; replay counts alone are never treated as account sharing
+- Privacy: random per-browser id (HMAC-pseudonymised per student) and a coarse network prefix only; raw telemetry pruned after the retention period
+- Super Admin settings: **Video Monitoring & Security** (`/config/video-monitoring`)
+
 ### Knowledge Center
 - Admin-authored help articles
 - Role-based visibility
@@ -199,6 +209,10 @@ funt-platform/
 /api/leaves              Leave management
 /api/knowledge           Knowledge center (reader)
 /api/quizzes             Quiz management (admin + student)
+/api/video-analytics     Student playback telemetry (sessions, events, end)
+/api/admin/video-analytics   Overview, students, student detail, heatmaps, course analytics
+/api/admin/security/video-alerts   Account activity alerts (review queue)
+/api/admin/video-monitoring   Monitoring settings (read: Admin, write: Super Admin)
 /api/payment-promises    Pay-later promise management
 /api/referral            Referral system
 /api/franchise           Franchise operations
@@ -275,6 +289,13 @@ Achievement, AssignmentSubmission, Attendance, AuditLog, BadgeTypeDefinition, Ba
 | `/support-live` | Live support view |
 | `/team-management` | Staff team management |
 | `/users` | User directory |
+| `/video-intelligence` | Video analytics dashboard and student table |
+| `/video-intelligence/students/[studentId]` | Student video analytics, heatmaps, devices, risk evidence |
+| `/video-intelligence/lessons/[videoId]` | Overall lesson heatmap |
+| `/video-intelligence/courses/[courseId]` | Course engagement by lesson |
+| `/security/video-alerts` | Account activity alerts queue |
+| `/security/video-alerts/[alertId]` | Alert evidence, notes and review actions |
+| `/config/video-monitoring` | Video monitoring & security settings (Super Admin) |
 
 ### Student LMS (`learn.funt.in`)
 
@@ -366,7 +387,10 @@ npm run seed:knowledge --workspace=@funt-platform/backend
 npm run lint              # TypeScript type checking
 npm run build             # Production build (all apps)
 npm run predeploy:check   # lint + build (run before every deploy)
+npm run test --workspace=@funt-platform/backend   # unit + integration tests
 ```
+
+Video analytics integration tests run against a throw-away local MongoDB. They use `mongod` from `PATH` or `MONGOD_BIN`, and are skipped when none is installed.
 
 ---
 

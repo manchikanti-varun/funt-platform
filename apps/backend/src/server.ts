@@ -58,6 +58,14 @@ async function start(): Promise<void> {
     setInterval(() => {
       processAllScheduledUnlocks().catch((e) => { console.error("[milestones] Scheduled unlock failed:", e instanceof Error ? e.message : e); });
     }, 10 * 60 * 1000); // every 10 minutes
+
+    // Video analytics maintenance: close stale sessions, expire risk signals, enforce retention.
+    // Runs on a 5 minute tick; the actual work honours the configured aggregation interval.
+    const { runVideoAnalyticsMaintenanceIfDue } = await import("./services/videoAnalyticsJobs.service.js");
+    const tickVideoMaintenance = () =>
+      runVideoAnalyticsMaintenanceIfDue().catch((e) => { console.error("[video-analytics] maintenance failed:", e instanceof Error ? e.message : e); });
+    setTimeout(tickVideoMaintenance, 60 * 1000);
+    setInterval(tickVideoMaintenance, 5 * 60 * 1000);
   } catch (err) {
     server.close();
     throw err;
